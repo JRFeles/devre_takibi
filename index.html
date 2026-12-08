@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Devre Kartı Takip</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#c2185b">
+<style>
+:root{color-scheme:light;--bg:#ffe8f1;--card:#fff8fb;--ink:#3d0f26;--mute:#8a4a68;--line:#f5bcd4;--pri:#c2185b;--pri-ink:#fff;--out:#8a0f47;--out-bg:#ffd3e5;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#35252d;--card:#432f39;--ink:#f1e3e9;--mute:#c9abb9;--line:#5d4450;--pri:#d795ae;--pri-ink:#2f141f;--out:#f0d3de;--out-bg:#533a47;--bad:#f2b0a8}}
+:root[data-pink="light"]{color-scheme:light;--bg:#ffe8f1;--card:#fff8fb;--ink:#3d0f26;--mute:#8a4a68;--line:#f5bcd4;--pri:#c2185b;--pri-ink:#fff;--out:#8a0f47;--out-bg:#ffd3e5;--bad:#b3261e}
+:root[data-pink="dark"]{color-scheme:dark;--bg:#35252d;--card:#432f39;--ink:#f1e3e9;--mute:#c9abb9;--line:#5d4450;--pri:#d795ae;--pri-ink:#2f141f;--out:#f0d3de;--out-bg:#533a47;--bad:#f2b0a8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+button.bad{color:var(--bad)}
+button:disabled{opacity:.45;cursor:default}
+input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;background:var(--bg);padding:12px 16px 8px;z-index:2;max-width:560px;margin:auto}
+h1{font-size:20px;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav button[aria-selected="true"]{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+</style>
+<header>
+  <div class="top"><h1>Devre Kartı Takip</h1><button type="button" id="theme">Koyu pembe</button></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="groups" aria-selected="true">Gruplar</button>
+    <button role="tab" data-tab="stock" aria-selected="false">Stok</button>
+    <button role="tab" data-tab="history" aria-selected="false">Geçmiş</button>
+  </nav>
+</header>
+<style>
+main{max-width:560px;margin:auto;padding:4px 16px 96px}
+#note{background:var(--out-bg);color:var(--out);border-radius:10px;padding:10px 12px;margin:6px 0}
+.add{width:100%;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row>div{min-width:0;overflow-wrap:anywhere}
+.card h2{font-size:17px;margin:0}
+.mute{color:var(--mute);font-size:14px}
+.badge{display:inline-block;background:var(--out-bg);color:var(--out);border-radius:8px;padding:6px 10px;margin:10px 0;font-size:14px}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts .pri{flex:1}
+.empty{text-align:center;color:var(--mute);padding:32px 8px}
+</style>
+<main>
+  <div id="note" hidden></div>
+  <div id="view"></div>
+  <div class="acts" style="margin-top:32px">
+    <button type="button" id="backup" style="flex:1">Yedek al</button>
+    <button type="button" id="restore" style="flex:1">Yedekten yükle</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+</main>
+<style>
+dialog{border:0;border-radius:16px 16px 0 0;background:var(--card);color:var(--ink);width:100%;max-width:560px;margin:auto auto 0;padding:18px 16px 24px;max-height:90vh}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h3{margin:0 0 12px}
+dialog label{display:block;margin:10px 0;font-size:14px;color:var(--mute)}
+dialog label input,dialog label select{margin-top:4px;color:var(--ink);font-size:16px}
+.people{display:grid;gap:8px;margin:8px 0}
+.people label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;color:var(--ink);font-size:16px}
+.people input{width:20px;min-height:20px;margin:0}
+#err{color:var(--bad);min-height:20px;font-size:14px;margin:6px 0}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#toast[hidden]{display:none}
+#toast button{background:transparent;color:inherit;border-color:currentColor}
+</style>
+<dialog id="dlg">
+  <form id="form" novalidate>
+    <h3 id="dtitle"></h3>
+    <div id="dbody"></div>
+    <div id="err" role="alert"></div>
+    <div class="acts">
+      <button type="button" id="dcancel">Vazgeç</button>
+      <button type="submit" class="pri" id="dok">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" hidden><span id="tmsg"></span><button id="undo">Geri al</button></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const data = {groups:{}, ics:{}, loans:{}};
+let store = null, tab = "groups", query = "", ready = false, busy = false;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const low = s => String(s ?? "").toLocaleLowerCase("tr");
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const when = t => new Date(t).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const list = k => Object.entries(data[k]).map(([id,v]) => ({...v, id}));
+const openLoan = gid => list("loans").find(l => l.groupId === gid && !l.returnedAt);
+const outCount = icId => list("loans").filter(l => l.icId === icId && !l.returnedAt).length;
+const byName = (a,b) => a.name.localeCompare(b.name,"tr",{numeric:true});
+const note = m => { $("#note").textContent = m; $("#note").hidden = !m; };
+
+/* ---- depolama ---- */
+const KEY = "devre-karti-takip";
+function initStore(){
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved) Object.assign(data, JSON.parse(saved));
+  } catch {
+    note("Kayıtlar okunamadı. Gizli sekmede açma; elinde yedek varsa yükle.");
+  }
+  const save = (k,i,v) => {
+    const next = {...data, [k]:{...data[k]}};
+    if (v) next[k][i] = v; else delete next[k][i];
+    localStorage.setItem(KEY, JSON.stringify(next));
+    data[k] = next[k]; render();
+  };
+  store = { put: async (k,i,v) => save(k,i,v), del: async (k,i) => save(k,i,null) };
+  addEventListener("storage", e => { if (e.key === KEY && e.newValue) { Object.assign(data, JSON.parse(e.newValue)); render(); } });
+  navigator.storage?.persist?.();
+  ready = true; render();
+}
+async function write(fn){
+  try { await fn(); return true; }
+  catch { note("Kaydedilemedi. Telefonun depolaması dolu veya gizli sekmede olabilirsin."); return false; }
+}
+
+/* ---- ekranlar ---- */
+function render(){
+  if (!ready) return;
+  if (tab === "history") return renderHistory();
+  $("#view").innerHTML = tab === "groups" ? groupsHtml() : stockHtml();
+}
+function groupsHtml(){
+  const cards = list("groups").sort(byName).map(g => {
+    const l = openLoan(g.id);
+    return `<section class="card">
+      <div class="row"><div><h2>${esc(g.name)}</h2><div class="mute">${g.members.map(esc).join(", ")}</div></div>
+      <button data-act="editGroup" data-id="${esc(g.id)}">Düzenle</button></div>
+      ${l ? `<div class="badge"><b>${esc(l.icName)}</b> grupta<br>${esc(l.takenBy)} aldı, ${when(l.takenAt)}</div>` : ""}
+      <div class="acts">${l
+        ? `<button class="pri" data-act="giveBack" data-id="${esc(l.id)}">Geri getirildi</button>`
+        : `<button class="pri" data-act="take" data-id="${esc(g.id)}">Kart ver</button>`}</div>
+    </section>`;
+  }).join("");
+  return `<button class="add" data-act="editGroup">+ Yeni grup</button>` + (cards || `<p class="empty">Henüz grup yok. İlk grubu ekle, stoktan da kartları gir.</p>`);
+}
+function stockHtml(){
+  const cards = list("ics").sort(byName).map(c => {
+    const out = outCount(c.id);
+    const holders = list("loans").filter(l => l.icId === c.id && !l.returnedAt).map(l => esc(l.groupName)).join(", ");
+    return `<section class="card"><div class="row">
+      <div><h2>${esc(c.name)}</h2><div class="mute">Rafta <b>${c.total - out}</b> / toplam ${c.total}${out ? "<br>Alan gruplar: " + holders : ""}</div></div>
+      <button data-act="editIc" data-id="${esc(c.id)}">Düzenle</button></div></section>`;
+  }).join("");
+  return `<button class="add" data-act="editIc">+ Yeni kart</button>` + (cards || `<p class="empty">Stokta devre kartı yok.</p>`);
+}
+function renderHistory(){
+  if (!$("#q")) {
+    $("#view").innerHTML = `<input id="q" type="search" placeholder="İsim, grup veya kart ara" aria-label="Geçmişte ara" style="margin-top:8px"><div id="hist"></div>`;
+    $("#q").value = query;
+    $("#q").oninput = e => { query = e.target.value; renderHistory(); };
+  }
+  const q = low(query.trim());
+  const rows = list("loans").sort((a,b) => b.takenAt - a.takenAt)
+    .filter(l => !q || low([l.icName,l.groupName,l.takenBy,l.returnedBy,...l.members].join(" | ")).includes(q));
+  const card = l => `<section class="card">
+    <div class="row"><div><h2>${esc(l.icName)}</h2><div class="mute">${esc(l.groupName)}: ${l.members.map(esc).join(", ")}</div></div></div>
+    <p style="margin:8px 0 0">Alan: <b>${esc(l.takenBy)}</b> <span class="mute">${when(l.takenAt)}</span></p>
+    ${l.returnedAt ? `<p style="margin:2px 0 0">${l.returnedBy ? `Getiren: <b>${esc(l.returnedBy)}</b>` : "Geri geldi:"} <span class="mute">${when(l.returnedAt)}</span></p>` : ""}
+  </section>`;
+  const part = (title, items) => `<h2 style="font-size:17px;margin:20px 4px 0">${title} (${items.length})</h2>` +
+    (items.map(card).join("") || `<p class="mute" style="margin:8px 4px">${q ? "Aramaya uyan kayıt yok." : "Kayıt yok."}</p>`);
+  $("#hist").innerHTML = part("Getirmeyenler", rows.filter(l => !l.returnedAt)) + part("Getirenler", rows.filter(l => l.returnedAt));
+}
+
+/* ---- pencere ---- */
+let onOk = null;
+function open(title, html, ok, submit){
+  $("#dtitle").textContent = title; $("#dbody").innerHTML = html; $("#err").textContent = "";
+  $("#dok").textContent = ok; onOk = submit; $("#dlg").showModal();
+}
+$("#dcancel").onclick = () => $("#dlg").close();
+$("#form").onsubmit = async e => {
+  e.preventDefault();
+  if (busy) return;
+  busy = true; $("#dok").disabled = true;
+  const error = await onOk(new FormData($("#form")));
+  busy = false; $("#dok").disabled = false;
+  if (error) $("#err").textContent = error; else $("#dlg").close();
+};
+const people = names => `<div class="people">${names.map(n => `<label><input type="radio" name="who" value="${esc(n)}">${esc(n)}</label>`).join("")}</div>`;
+const FAIL = "Kaydedilemedi, tekrar dene.";
+
+let undoFn = null, toastTimer;
+function toast(msg, undo){
+  $("#tmsg").textContent = msg; undoFn = undo; $("#toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").hidden = true, 6000);
+}
+$("#undo").onclick = () => { $("#toast").hidden = true; if (undoFn) write(undoFn); undoFn = null; };
+
+function removable(id, kind, blocked){
+  const btn = $("#del"); if (!btn) return;
+  let armed = false;
+  btn.onclick = async () => {
+    if (blocked) return void ($("#err").textContent = blocked);
+    if (!armed) { armed = true; btn.textContent = "Silmek için tekrar dokun"; return; }
+    if (await write(() => store.del(kind, id))) $("#dlg").close();
+  };
+}
+
+const actions = {
+  editGroup(id){
+    const g = data.groups[id];
+    open(g ? "Grubu düzenle" : "Yeni grup",
+      `<label>Grup adı<input name="name" maxlength="40" value="${esc(g ? g.name : "Grup " + (list("groups").length + 1))}"></label>` +
+      [0,1,2,3].map(i => `<label>${i+1}. kişi${i === 3 ? " (isteğe bağlı)" : ""}<input name="m" maxlength="60" autocomplete="off" value="${esc(g?.members[i])}"></label>`).join("") +
+      (g ? `<button type="button" class="bad" id="del">Grubu sil</button>` : ""),
+      "Kaydet", async f => {
+        const name = f.get("name").trim(), members = f.getAll("m").map(s => s.trim()).filter(Boolean);
+        if (!name) return "Grup adını yaz.";
+        if (members.length < 3) return "Grupta en az 3 kişi olmalı.";
+        if (new Set(members.map(low)).size < members.length) return "Aynı isim iki kez yazılmış. Soyadı ekleyerek ayır.";
+        if (list("groups").some(x => x.id !== id && low(x.name) === low(name))) return "Bu adda bir grup zaten var.";
+        if (!await write(() => store.put("groups", id || uid(), {name, members}))) return FAIL;
+      });
+    if (g) removable(id, "groups", openLoan(id) && "Önce gruptaki kartın geri gelmesi gerekiyor.");
+  },
+  editIc(id){
+    const c = data.ics[id];
+    open(c ? "Kartı düzenle" : "Yeni devre kartı",
+      `<label>Kart adı veya kodu<input name="name" maxlength="40" autocomplete="off" placeholder="Örn. Arduino Uno" value="${esc(c?.name)}"></label>
+       <label>Toplam adet<input name="total" type="number" inputmode="numeric" min="0" step="1" value="${c ? c.total : 1}"></label>` +
+      (c ? `<button type="button" class="bad" id="del">Kartı sil</button>` : ""),
+      "Kaydet", async f => {
+        const name = f.get("name").trim(), raw = f.get("total").trim(), total = Number(raw);
+        if (!name) return "Kart adını yaz.";
+        if (!raw || !Number.isInteger(total) || total < 0) return "Adet 0 veya daha büyük bir tam sayı olmalı.";
+        if (c && total < outCount(id)) return `Şu an ${outCount(id)} tanesi gruplarda, adet bundan az olamaz.`;
+        if (list("ics").some(x => x.id !== id && low(x.name) === low(name))) return "Bu kart zaten kayıtlı.";
+        if (!await write(() => store.put("ics", id || uid(), {name, total}))) return FAIL;
+      });
+    if (c) removable(id, "ics", outCount(id) > 0 && "Gruplarda duran kart silinemez.");
+  },
+  take(gid){
+    const g = data.groups[gid];
+    const free = list("ics").sort(byName).filter(c => c.total - outCount(c.id) > 0);
+    if (!free.length) return open("Rafta kart yok", `<p>Stok sekmesinden kart ekle veya geri gelmesini bekle.</p>`, "Tamam", async () => {});
+    open(g.name + ": kart ver",
+      `<label>Devre kartı<select name="ic"><option value="">Seç…</option>${free.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (rafta ${c.total - outCount(c.id)})</option>`).join("")}</select></label>
+       <div class="mute">Kim alıyor?</div>${people(g.members)}`,
+      "Ver", async f => {
+        const icId = f.get("ic"), who = f.get("who");
+        if (!icId) return "Kartı seç.";
+        if (!who) return "Alan kişiyi seç.";
+        if (openLoan(gid)) return "Bu grupta zaten bir kart var.";
+        const ic = data.ics[icId];
+        if (!ic || ic.total - outCount(icId) < 1) return "Bu kart rafta kalmadı.";
+        const lid = uid();
+        const past = list("loans").some(l => l.groupId === gid && l.icId === icId);
+        if (!await write(() => store.put("loans", lid, {groupId:gid, groupName:g.name, members:[...g.members], icId, icName:ic.name, takenBy:who, takenAt:Date.now(), returnedBy:null, returnedAt:null}))) return FAIL;
+        toast(`${who}, ${ic.name} aldı.${past ? " Grup bunu daha önce de almıştı." : ""}`, () => store.del("loans", lid));
+      });
+  },
+  async giveBack(lid){
+    const loan = data.loans[lid];
+    if (busy || !loan || loan.returnedAt) return;
+    busy = true;
+    const before = {...loan, members:[...loan.members]};
+    if (await write(() => store.put("loans", lid, {...before, returnedAt:Date.now()})))
+      toast(`${loan.icName} geri geldi.`, () => store.put("loans", lid, before));
+    busy = false;
+  }
+};
+
+$("#view").onclick = e => {
+  const b = e.target.closest("[data-act]");
+  if (b) actions[b.dataset.act](b.dataset.id);
+};
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x === b));
+  $("#view").innerHTML = ""; render();
+});
+const isDark = () => (document.documentElement.dataset.pink || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+const themeLabel = () => $("#theme").textContent = isDark() ? "Açık pembe" : "Koyu pembe";
+try { const t = localStorage.getItem("pembe-tema"); if (t) document.documentElement.dataset.pink = t; } catch {}
+themeLabel();
+$("#theme").onclick = () => {
+  const t = isDark() ? "light" : "dark";
+  document.documentElement.dataset.pink = t;
+  try { localStorage.setItem("pembe-tema", t); } catch {}
+  themeLabel();
+};
+initStore();
+
+/* ---- yedek ---- */
+$("#backup").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:"application/json"}));
+  a.download = "devre-karti-yedek-" + new Date().toISOString().slice(0,10) + ".json";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("#restore").onclick = () => $("#file").click();
+$("#file").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  let d;
+  try {
+    d = JSON.parse(await file.text());
+    const obj = x => x && typeof x === "object" && !Array.isArray(x);
+    if (![d.groups, d.ics, d.loans].every(obj)
+      || !Object.values(d.groups).every(g => typeof g.name === "string" && Array.isArray(g.members))
+      || !Object.values(d.ics).every(c => typeof c.name === "string" && Number.isInteger(c.total))
+      || !Object.values(d.loans).every(l => Array.isArray(l.members) && l.takenAt)) throw 0;
+  } catch { return note("Bu dosya geçerli bir yedek değil."); }
+  open("Yedekten yükle", `<p>Telefondaki mevcut kayıtlar silinip yedektekiler gelecek.</p>`, "Yükle", async () => {
+    const next = {groups:d.groups, ics:d.ics, loans:d.loans};
+    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { return FAIL; }
+    Object.assign(data, next); note(""); $("#view").innerHTML = ""; render();
+  });
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
